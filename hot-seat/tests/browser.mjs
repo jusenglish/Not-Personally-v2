@@ -1,7 +1,7 @@
 /* Run with Playwright installed and a local server on port 3125. */
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,channel:process.env.BROWSER_CHANNEL || undefined});
 const base=process.env.TEST_URL || 'http://127.0.0.1:3125';
 try {
   const host=await browser.newPage();
