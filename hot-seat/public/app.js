@@ -50,9 +50,18 @@ function board(s) {
 }
 function controls(s) {
   if (!s.host || s.phase==='final') return '';
-  return '<details class="panel" id="controls"><summary>Host controls</summary><div class="actions">'+(['write','vote'].includes(s.phase)?btn('skip','Skip round'):'')+btn('restart','Restart game')+'</div><h3>Remove a player</h3><p>Removing a current participant voids the active round.</p>'+s.players.map(p=>btn('remove',p.name,'secondary','data-player="'+p.id+'"')).join(' ')+'</details>';
+  return '<details class="panel" id="controls"><summary>Host controls</summary><div class="actions">'+(['question','write','vote'].includes(s.phase)?btn('skip','Skip round'):'')+btn('restart','Restart game')+'</div><h3>Remove a player</h3><p>Removing a current participant voids the active round.</p>'+s.players.map(p=>btn('remove',p.name,'secondary','data-player="'+p.id+'"')).join(' ')+'</details>';
 }
+let ballotTurn='', showBallot=true;
 function render(s) {
+  if(s.phase==='vote' && ballotTurn!==s.turn.id) {
+    ballotTurn=s.turn.id;
+    showBallot=false;
+    setTimeout(()=>{
+      if(state?.phase==='vote' && state.turn.id===s.turn.id) {showBallot=true;previous='';render(state);}
+    },2300);
+  }
+
   state=s;
   keepScreenAwake();
   const signature=JSON.stringify(s);
@@ -61,6 +70,8 @@ function render(s) {
   const focus=document.activeElement;
   const field=focus?.name;
   const draft=$('[name=answer]')?.value;
+  const promptDraft=$('[name=question]')?.value;
+  const typing=$('#typeQuestion')?.open;
   const goal=$('[name=goal]')?.value;
   const oldTurn=screenEl.dataset.turn;
   const open=$('#controls')?.open;
@@ -71,12 +82,27 @@ function render(s) {
     const joinUrl=joinBase+'/?room='+code;
     body='<div class="split"><section class="panel"><span class="eyebrow">Room code</span><div class="code">'+code+'</div>'+(s.host?'<img width="180" height="180" src="/qr.svg?link='+encodeURIComponent(joinUrl)+'" alt="Scan to join room '+code+'"><p><a href="'+h(joinUrl)+'">'+h(joinUrl)+'</a></p>':'<p>Waiting for the host to start.</p>')+'</section><section class="panel"><span class="eyebrow">Players · '+s.players.length+'/32</span><h2>Green room</h2><div class="roster">'+s.players.map(p=>'<span class="pill">'+h(p.name)+(p.online?'':' · offline')+'</span>').join('')+'</div>'+(s.host?'<form id="target"><label>Winning score<input type="number" name="goal" min="1" max="250" value="'+s.goal+'" required></label><button>Save target</button></form><div class="actions">'+btn('bots','Add practice bots','secondary',s.players.length>=32?'disabled':'')+btn('start','Start game','primary',s.players.filter(p=>p.online).length<3?'disabled':'')+'</div><p class="muted">Add up to 3 bots per click to watch a practice round, or join on your phone to play. Bots use sample answers.</p>':'')+'</section></div>';
   } else {
-    const title=s.phase==='write'?h(t.seatName)+' is in the Hot Seat':s.phase==='vote'?'Which answer is theirs?':s.phase==='final'?'Game over':'The reveal';
-    body='<section class="panel"><span class="eyebrow">Room '+code+' · Round '+s.number+'</span><h1>'+title+'</h1>';
-    if (s.phase==='write') {
-      body+='<p>'+(s.players.find(p=>p.id===t.seat)?.bot?'Host':h(t.seatName))+', read your physical card aloud. Everyone answers as '+h(t.seatName)+'.</p>';
+    const waiting=s.phase==='write' && t.answered;
+    const seatName=h(t.seatName);
+    const botSeat=s.players.some(p=>p.id===t.seat && p.bot);
+    const matched=t.reason.startsWith('Matching answer');
+    const titles={question:seatName+' is in the Hot Seat',write:waiting?'Waiting on other players…':seatName+' is in the Hot Seat',
+      vote:showBallot?'Which answer is theirs?':'Answers are in!',reveal:matched?'We have a match!':'Time for the reveal!',
+      final:matched?'We have a match!':'Time for the reveal!'};
+    body='<section class="panel'+(waiting?' waiting':'')+'"><span class="eyebrow">Room '+code+' · Round '+s.number+'</span><h1>'+titles[s.phase]+'</h1>';
+    if (s.phase==='question') {
+      if (s.me===t.seat || (s.host && botSeat)) {
+        body+='<p>Read your physical card aloud. You can also share its question on everyone’s screen.</p><details id="typeQuestion"><summary>Type the question</summary><form id="questionForm"><label>Card question<textarea name="question" maxlength="300" required></textarea></label><button class="primary">Share &amp; start round</button></form></details>';
+      } else body+='<p>Waiting for '+seatName+' to read the card.</p>';
+      if(s.host || s.me===t.seat) body+=btn('openAnswers','Read aloud & start round');
+    } else if (s.phase==='write') {
+      if(waiting) body+='<p>Your answer is in.</p>';
+      else if(t.question) body+='<p class="card-question">'+h(t.question)+'</p>';
+      else body+='<p>Listen to the card and answer as '+seatName+'.</p>';
       if (t.playing && !t.answered) body+='<form id="write"><label>Your private answer<textarea name="answer" maxlength="180" required></textarea></label><button class="primary">Submit answer</button></form>';
-      if (t.answered) body+='<p class="status">Answer locked in.</p>';
+
+    } else if (s.phase==='vote' && !showBallot) {
+      body+='<p>'+(s.me===t.seat?'Let’s see who knows you best.':'Which answer did '+seatName+' write?')+'</p>';
     } else if (s.phase==='vote') {
       body+='<p>Pick the answer written by '+h(t.seatName)+'.</p>';
       for (const a of t.answers) body+=t.playing && !t.voted && s.me!==t.seat?btn('vote',a.text+(a.own?' · Yours':''),'answer','data-choice="'+a.id+'" '+(a.own?'disabled':'')):'<div class="answer">'+h(a.text)+'</div>';
@@ -86,11 +112,15 @@ function render(s) {
       body+='<p class="status">'+h(t.reason)+'</p>'+t.answers.map(a=>'<div class="answer"><b>'+h(a.text)+'</b> · '+h(a.author)+(a.seat?' · Hot Seat':'')+(a.out?' · duplicate removed':'')+'</div>').join('');
       if (s.host) body+=s.phase==='final'?btn('restart','Play again','primary'):btn('next','Next round','primary');
     }
-    if (['write','vote'].includes(s.phase)) body+='<p class="status">'+t.received+' / '+t.total+(s.phase==='write'?' answers':' votes')+' received</p>'+(!s.host&&!t.playing?'<p>You’ll play next round.</p>':'');
-    body+='</section>'+board(s);
+    if (['write','vote'].includes(s.phase) && !waiting && (s.phase!=='vote'||showBallot)) body+='<p class="status">'+t.received+' / '+t.total+(s.phase==='write'?' answers':' votes')+' received</p>'+(!s.host&&!t.playing?'<p>You’ll play next round.</p>':'');
+    body+='</section>'+(waiting?'':board(s));
   }
   screenEl.innerHTML=body+controls(s);
   screenEl.dataset.turn=t?.id || '';
+  if (oldTurn===t?.id && $('#typeQuestion')) {
+    $('#typeQuestion').open=!!typing;
+    $('[name=question]').value=promptDraft || '';
+  }
   if (draft!=null && oldTurn===t?.id && $('[name=answer]')) $('[name=answer]').value=draft;
   if (goal && field==='goal' && $('[name=goal]')) $('[name=goal]').value=goal;
   if (field) {const next=document.getElementsByName(field)[0];if(next) next.focus({preventScroll:true});}
@@ -125,6 +155,7 @@ screenEl.addEventListener('submit',e=>{
   e.preventDefault();
   const values=Object.fromEntries(new FormData(e.target));
   if(e.target.id==='join') act('join',values);
+  if(e.target.id==='questionForm' && values.question.trim()) act('openAnswers',{question:values.question.trim()});
   if(e.target.id==='write') act('answer',{text:values.answer});
   if(e.target.id==='target') act('goal',{goal:Number(values.goal)});
 });

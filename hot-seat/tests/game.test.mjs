@@ -7,6 +7,7 @@ function setup(n) {
   const host=(action,data={})=>update(room,'host',action,{phase:room.phase,turn:room.turn?.id,...data});
   const player=(i,action,data)=>update(room,'p'+i,action,{turn:room.turn.id,...data});
   host('start');
+  player(0,'openAnswers',{});
   return {room,host,player};
 }
 test('20 players, anonymous ballot, self-vote rejection, correct scoring and rotation',()=>{
@@ -36,7 +37,7 @@ test('duplicate decoys removed, disconnected players resume and skipped rounds a
   room.players[1].seen=0;assert.equal(view(room,'host').players[1].online,false);
   update(room,'p1','join',{name:'Changed'});assert.equal(room.players.length,4);
   player(1,'vote',{choice:room.turn.answers.find(a=>a.text==='Seat').id});
-  host('skip');assert.equal(room.phase,'write');assert.ok(room.players.every(p=>p.score===0));
+  host('skip');assert.equal(room.phase,'question');assert.ok(room.players.every(p=>p.score===0));
   const removed=room.players[0];host('remove',{player:removed.id});
   assert.throws(()=>view(room,removed.token));host('restart');assert.equal(room.phase,'lobby');
 });
@@ -45,12 +46,12 @@ test('practice bots complete a demo and wait for a human player in a mixed round
   const r=createRoom('host');
   const host=(action)=>update(r,'host',action,{phase:r.phase,turn:r.turn?.id});
   host('bots');
-  host('start');
+  host('start');host('openAnswers');
   assert.equal(playBots(r),false);
   r.turn.botTime=1;assert.ok(playBots(r));assert.equal(r.phase,'vote');
   r.turn.botTime=1;assert.ok(playBots(r));assert.equal(r.phase,'reveal');
   update(r,'human','join',{name:'Guest'});
-  host('next');
+  host('next');host('openAnswers');
   r.turn.botTime=1;playBots(r);assert.equal(r.phase,'write');
   update(r,'human','answer',{turn:r.turn.id,text:'A human answer'});
   r.turn.botTime=1;playBots(r);assert.equal(r.phase,'vote');

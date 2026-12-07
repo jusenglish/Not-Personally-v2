@@ -24,7 +24,7 @@ function startRound(r) {
   const seat = available.find(p => p.order > r.lastSeat) || available[0];
   r.lastSeat = seat.order;
   r.number++;
-  r.phase = 'write';
+  r.phase = 'question';
   r.turn = { botTime:Date.now()+4500, id:id(), seat:seat.id, members:available.map(p=>p.id), names:Object.fromEntries(available.map(p=>[p.id,p.name])), answers:[], votes:{}, gain:{}, reason:'' };
 }
 
@@ -74,6 +74,19 @@ export function update(r, token, action, data) {
   requireThat(host || p, 'Session ended. Join the room again.');
   if (p) p.seen = Date.now();
   if (action === 'pulse') return;
+  if (action === 'openAnswers') {
+    requireThat(r.phase === 'question' && t.id === data.turn, 'This question is already locked.');
+    const seated=p?.id === t.seat;
+    const botSeat=r.players.some(member=>member.id===t.seat && member.bot);
+    requireThat(seated || host,'Only the Hot Seat player or host can open answers.');
+    const question=data.question ?? '';
+    requireThat(typeof question==='string' && question.length<=300,'Use up to 300 characters.');
+    requireThat(!question.trim() || seated || (host && botSeat),'Only the Hot Seat player can share the question.');
+    t.question=question.trim();
+    t.botTime=Date.now()+4500;
+    r.phase='write';
+    return;
+  }
   if (action === 'answer' || action === 'vote') {
     requireThat(p && t?.id === data.turn && t.members.includes(p.id), 'This round has changed.');
     if (action === 'answer') {
@@ -119,13 +132,13 @@ export function update(r, token, action, data) {
       requireThat(r.phase === 'reveal','Finish this round first.');
       startRound(r); break;
     case 'skip':
-      requireThat(['write','vote'].includes(r.phase),'There is no active round.');
+      requireThat(['question','write','vote'].includes(r.phase),'There is no active round.');
       startRound(r); break;
     case 'remove':
       requireThat(r.phase !== 'final','Restart the game before removing a player.');
       requireThat(r.players.some(p=>p.id === data.player),'Player already left.');
       r.players = r.players.filter(p=>p.id !== data.player);
-      if (['write','vote'].includes(r.phase) && t.members.includes(data.player)) startRound(r);
+      if (['question','write','vote'].includes(r.phase) && t.members.includes(data.player)) startRound(r);
       break;
     case 'restart':
       Object.assign(r,{phase:'lobby',number:0,lastSeat:0,turn:null});
@@ -144,7 +157,7 @@ export function view(r, token) {
   const name = key => r.players.find(p=>p.id === key)?.name || t?.names?.[key] || 'Former player';
   return { host, me:p?.id, phase:r.phase, goal:r.goal, number:r.number,
     players:r.players.map(p=>({id:p.id,name:p.name,score:p.score,bot:!!p.bot,online:online(p)})),
-    turn:t && {id:t.id, seat:t.seat, seatName:name(t.seat), playing:t.members.includes(p?.id),
+    turn:t && {id:t.id, question:r.phase==='write' && (host || (t.members.includes(p?.id) && !t.answers.some(a=>a.author===p?.id))) ? t.question || '' : '', seat:t.seat, seatName:name(t.seat), playing:t.members.includes(p?.id),
       answered:t.answers.some(a=>a.author === p?.id), voted:!!t.votes[p?.id],
       received:r.phase === 'vote' ? Object.keys(t.votes).length : t.answers.length,
       total:t.members.length - (r.phase === 'vote' ? 1 : 0),reason:t.reason,
