@@ -30,8 +30,8 @@ test('concurrent API requests keep independent rooms, tokens, ballots and commit
     assert.ok((await call(code,players[seat],{action:'answer',turn,text:'Secret'})).error);
     await Promise.all(players.map((key,i)=>i===seat?null:call(code,key,{action:'answer',turn,text:'Entry '+i})));
     const {state}=await call(code,host,{action:'state'});
-    assert.equal(state.phase,'review');assert.equal(state.turn.question,'');
-    assert.equal(state.turn.count,19);assert.equal(state.turn.answers.length,1);
-    assert.ok((await call(code,players[seat],{action:'judge',turn,choice:'none'})).error);
+    assert.equal(state.phase,'judge');assert.equal(state.turn.question,'');
+    assert.equal(state.turn.answers.length,19);
+    assert.ok((await call(code,host,{action:'judge',turn,choice:'none'})).error);
   } finally {db.close();}
 });

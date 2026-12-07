@@ -77,7 +77,7 @@ function render(s) {
     const seatName=h(t.seatName);
     const botSeat=s.players.some(p=>p.id===t.seat && p.bot);
     const titles={question:seatName+' is in the Hot Seat',write:waiting?'Waiting on other players…':seatName+' is in the Hot Seat',
-      review:'Answer '+(t.position+1)+' of '+t.count,judge:s.me===t.seat?'Which answer is closest?':'The Hot Seat is choosing',
+      judge:s.host?'All answers':s.me===t.seat?'Which answer is closest?':'Look at the TV',
       reveal:t.reason,final:t.reason};
     body='<section class="panel'+(waiting?' waiting':'')+'"><span class="eyebrow">Room '+code+' · Round '+s.number+'</span><h1>'+titles[s.phase]+'</h1>';
     if (s.phase==='question') {
@@ -92,17 +92,19 @@ function render(s) {
       if (s.me===t.seat) body+='<p>You’re the judge. Keep your answer to yourself until the reveal.</p>';
       if (t.playing && !t.answered && s.me!==t.seat) body+='<form id="write"><label>Your private answer<textarea name="answer" maxlength="180" required></textarea></label><button class="primary">Submit answer</button></form>';
 
-    } else if (s.phase==='review') {
-      body+='<p class="card-question">'+h(t.answers[0].text)+'</p>';
     } else if (s.phase==='judge') {
       if (s.me===t.seat) {
-        for(const a of t.answers) body+=btn('judge',a.text,'answer','data-choice="'+a.id+'"');
+        body+='<p>Read the TV board and choose the number of the closest answer.</p>';
+        for(const a of t.answers) body+=btn('judge','Answer '+a.number,'answer','data-choice="'+a.id+'"');
         body+=btn('judge','All wrong','secondary','data-choice="none"');
-      } else body+='<p>Listen for the correct answer at the reveal.</p>';
+      } else body+='<p>The Hot Seat is choosing the closest answer.</p>';
     } else {
       if(s.phase==='final') {const top=Math.max(...s.players.map(p=>p.score));body+='<h2>Winner · '+s.players.filter(p=>p.score===top).map(p=>h(p.name)).join(' &amp; ')+'</h2>';}
-      body+='<p class="status">'+seatName+', say your correct answer out loud.</p>'+t.answers.filter(a=>a.closest).map(a=>'<div class="answer"><b>'+h(a.text)+'</b> · '+h(a.author)+' (+1)</div>').join('');
+      body+='<p class="status">'+seatName+', say your correct answer out loud.</p>';
       if (s.host) body+=s.phase==='final'?btn('restart','Play again','primary'):btn('next','Next round','primary');
+    }
+    if(s.host && ['judge','reveal','final'].includes(s.phase)) {
+      body+='<ol class="tv-answers">'+t.answers.map(a=>'<li><b>'+a.number+'</b><span>'+h(a.text)+(a.closest?' <strong> · '+h(a.author)+' (+1)</strong>':'')+'</span></li>').join('')+'</ol>';
     }
     if(s.phase==='write' && !waiting) body+='<p class="status">'+t.received+' / '+t.total+' answers received</p>';
     body+='</section>'+(!waiting && !['review','judge'].includes(s.phase)?board(s):'');

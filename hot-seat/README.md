@@ -8,7 +8,7 @@ A TV hosts the room and phones handle private answers and voting. Bring the phys
 2. Scan the QR code with each phone or open the site, enter the room code and choose a name. The host can play by joining from a phone.
 3. Optionally change the target in the lobby and select **Save target**. The default is 25.
 4. The Hot Seat player reads their physical card aloud and optionally types the question. They keep their own answer to themselves. Every other active player submits one guess.
-5. The TV and phones display anonymous guesses one at a time in shuffled order. Short answers get eight seconds each; longer ones get more time. After the last answer, the judge's phone displays every guess and an **All wrong** button.
+5. Once everyone submits, the TV lists all anonymous guesses together in shuffled, numbered order. Only the Hot Seat player can choose an answer number on their phone or select **All wrong**. The board stays visible through the reveal.
 6. The judge picks the closest answer or **All wrong**, then says the correct answer aloud. A selected answer earns one point for its author. Identical guesses share credit (one point each); **All wrong** awards zero. The host selects **Next round** to rotate the judge. This is a house-rule variant.
 
 ## Practice and device screens

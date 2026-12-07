@@ -216,3 +216,7 @@ img, canvas { max-width: 100%; height: auto; }
 
 .panel.waiting { min-height:65vh; display:grid; align-content:center; justify-items:center; text-align:center; }
 .card-question { font-size:clamp(1.5rem,4vw,3rem); font-weight:700; overflow-wrap:anywhere; white-space:pre-wrap; }
+
+.tv-answers { list-style:none; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap:.65rem; }
+.tv-answers li { display:flex; gap:.8rem; align-items:baseline; background:var(--paper); border:1px solid var(--line); padding:.8rem; font-size:clamp(1.2rem,2vw,2rem); overflow-wrap:anywhere; }
+.tv-answers li > b { color:var(--red); }

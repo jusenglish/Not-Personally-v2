@@ -35,12 +35,16 @@ try {
     await p.getByLabel('Your private answer').fill('Entry '+i);
     await p.getByRole('button',{name:'Submit answer'}).click();
   }));
-  await host.getByRole('heading',{name:'Answer 1 of 19',exact:true}).waitFor();
+  await host.getByRole('heading',{name:'All answers',exact:true}).waitFor();
   await players[seat].reload();
   await players[seat].getByRole('heading',{name:'Which answer is closest?'}).waitFor({timeout:260000});
   const winner=(seat+1)%20;
   assert.equal(await host.getByRole('button',{name:'All wrong'}).count(),0);
-  await players[seat].getByRole('button',{name:'Entry '+winner,exact:true}).click();
+  const board=host.locator('.tv-answers li');
+  assert.equal(await board.count(),19);
+  const number=await board.filter({hasText:new RegExp('Entry '+winner+'$')}).locator('b').innerText();
+  assert.equal(await players[winner].locator('.tv-answers li').count(),0);
+  await players[seat].getByRole('button',{name:'Answer '+number,exact:true}).click();
   await host.getByRole('heading',{name:'Closest answer',exact:true}).waitFor();
   assert.match(await host.locator('.rank').first().innerText(),/1 pts/);
   await host.getByText('Next round').click();

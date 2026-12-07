@@ -35,18 +35,10 @@ function finish(r, reason) {
   r.phase = r.players.some(p=>p.score >= r.goal) ? 'final' : 'reveal';
 }
 
-function startReview(room) {
-  const t=room.turn;
-  shuffled(t.answers);
-  t.index=0;
-  room.phase='review';
-  scheduleAnswer(t);
-}
-
-function scheduleAnswer(t) {
-  // Include time for polling, then allow longer entries more reading time.
-  const words=t.answers[t.index].text.split(/\s+/u).length;
-  t.advanceAt=Date.now()+Math.max(8000,3500+words*400);
+function openBoard(room) {
+  shuffled(room.turn.answers);
+  room.phase='judge';
+  room.turn.botTime=Date.now()+4500;
 }
 
 export function update(r, token, action, data) {
@@ -84,7 +76,7 @@ export function update(r, token, action, data) {
     const text=String(data.text || '').trim();
     requireThat(text && text.length<=180,'Enter an answer of 1–180 characters.');
     if (!t.answers.some(a=>a.author===p.id)) t.answers.push({id:id(),author:p.id,text});
-    if (t.answers.length===t.members.length-1) startReview(r);
+    if (t.answers.length===t.members.length-1) openBoard(r);
     return;
   }
   if (action === 'judge') {
@@ -149,10 +141,9 @@ export function view(r, token) {
     turn:t && {id:t.id, question:r.phase==='write' && (host || (t.members.includes(p?.id) && !t.answers.some(a=>a.author===p?.id))) ? t.question || '' : '', seat:t.seat, seatName:name(t.seat), playing:t.members.includes(p?.id),
       answered:t.answers.some(a=>a.author === p?.id),
       received:t.answers.length,total:t.members.length-1,reason:t.reason,
-      position:t.index ?? 0, count:t.answers.length,
-      answers:(r.phase==='review' ? [t.answers[t.index]] :
-        (r.phase==='judge' && p?.id===t.seat) || reveal ? t.answers : [])
-        .map(a=>({id:a.id,text:a.text,...(reveal ? {author:name(a.author),closest:!!t.gain[a.author]} : {})})),
+      answers:(host && (r.phase==='judge' || reveal) ? t.answers.map((a,i)=>({
+        number:i+1,text:a.text,...(reveal && t.gain[a.author] ? {closest:true,author:name(a.author)} : {})
+      })) : r.phase==='judge' && p?.id===t.seat ? t.answers.map((a,i)=>({number:i+1,id:a.id})) : []),
       gain:reveal ? t.gain : {} } };
 }
 
@@ -166,12 +157,12 @@ export function advanceRound(room) {
   if (!t.judgeMode && ['question','write','vote'].includes(room.phase)) {
     t.judgeMode=true;
     t.answers=t.answers.filter(a=>a.author!==t.seat);
-    if (t.answers.length===t.members.length-1) startReview(room);
+    if (t.answers.length===t.members.length-1) openBoard(room);
     return true;
   }
-  if (room.phase==='review' && Date.now()>=t.advanceAt) {
-    if (t.index+1<t.answers.length) {t.index++;scheduleAnswer(t);}
-    else {room.phase='judge';t.botTime=Date.now()+4500;}
+  if (room.phase==='review') {
+    room.phase='judge';
+    t.botTime=Date.now()+4500;
     return true;
   }
   if (!['write','judge'].includes(room.phase) || !t.botTime || Date.now()<t.botTime) return false;
