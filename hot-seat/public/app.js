@@ -10,7 +10,38 @@ let token = localStorage.getItem(key()) || newToken();
 let state, previous='', busy=false, joinBase=location.origin;
 let polling=false;
 const btn = (action,label,classes='secondary',attrs='') => '<button class="'+classes+'" data-action="'+action+'" '+attrs+'>'+escapeText(label)+'</button>';
+let wakeLock=null, requestingWake=false, retryWakeAt=0;
+const awakeStatus=$('#awake');
+async function keepScreenAwake() {
+  awakeStatus.hidden=!state;
+  if (!state || document.visibilityState!=='visible' || wakeLock || requestingWake || Date.now()<retryWakeAt) return;
+  if (!navigator.wakeLock) {
+    awakeStatus.textContent='Screen may sleep on this browser.';
+    return;
+  }
+  requestingWake=true;
+  try {
+    const lock=await navigator.wakeLock.request('screen');
+    if (!state || document.visibilityState!=='visible') {await lock.release();return;}
+    wakeLock=lock;
+    awakeStatus.textContent='Keeping screen awake';
+    lock.addEventListener('release',()=>{
+      if(wakeLock!==lock) return;
+      wakeLock=null;
+      awakeStatus.textContent='Screen may sleep';
+    });
+  } catch {
+    retryWakeAt=Date.now()+30000;
+    awakeStatus.textContent='Screen may sleep · check device power settings.';
+  } finally {requestingWake=false;}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible') {retryWakeAt=0;keepScreenAwake();}
+});
+window.addEventListener('pageshow',keepScreenAwake);
 function landing(joinOnly=false) {
+  awakeStatus.hidden=true;
+  if(wakeLock) wakeLock.release().catch(()=>{});
   screenEl.innerHTML = '<section class="hero"><div class="hero-copy"><span class="eyebrow">Physical card companion</span><h1>Hot Seat</h1><p>One friend reads a card. Everyone answers as them. Can you pick their answer?</p><div class="actions">'+(joinOnly?'':btn('create','Host a game','primary'))+btn('focus','Join a room')+'</div></div><div class="stage-art" aria-hidden="true"><div class="chair"></div></div></section><form id="join" class="panel"><h2>Join a room</h2><label>Room code<input name="room" maxlength="5" pattern="[a-zA-Z2-9]{5}" required autocapitalize="characters" value="'+escapeText(code)+'"></label><label>Your name<input name="name" maxlength="22" required autocomplete="nickname"></label><button class="primary">Join game</button></form>';
 }
 function board(s) {
@@ -23,6 +54,7 @@ function controls(s) {
 }
 function render(s) {
   state=s;
+  keepScreenAwake();
   const signature=JSON.stringify(s);
   if (previous===signature) return;
   previous=signature;

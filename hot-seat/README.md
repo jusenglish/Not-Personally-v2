@@ -11,6 +11,12 @@ A TV hosts the room and phones handle private answers and voting. Bring the phys
 5. The TV shows the shuffled eligible answers. Everyone except the Hot Seat player votes. The leaderboard appears with the reveal. **Next round** rotates the seat in join order.
 6. Host controls let you skip an unscored round, remove a player, or reset the room for another game.
 
+## Practice and screen timeout
+
+In the host lobby, **Add practice bots** adds up to three players at a time. Start with only bots to watch, or join from your phone first to play. Bots pick sample answers and eligible votes after a short pause. The host reads the physical card when a bot is in the Hot Seat.
+
+While a host or player has the room open, the app automatically asks the browser to keep the screen awake and requests it again when the tab becomes visible. The screen status shows whether the browser granted the request. Power-saving settings can override it. Use the public HTTPS address on phones for this feature.
+
 ## Rules and digital decisions
 
 The [publisher's guide](https://dycegames.com/products/hot-seat) describes the physical game. The [instruction sheet](https://manuals.plus/m/a891f3336bf9f5b47fb631d2d70730418cea9ce3bb572bb15c57d73d160cb9e0) specifies the scoring and duplicate rules.
