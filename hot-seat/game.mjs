@@ -1,7 +1,7 @@
 const id = () => crypto.randomUUID();
 const requireThat = (ok, message) => { if (!ok) throw new Error(message); };
 const normalized = text => text.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
-const online = p => Date.now() - p.seen < 45000;
+const online = p => p.bot || Date.now() - p.seen < 45000;
 const shuffled = items => {
   for (let i = items.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -25,7 +25,7 @@ function startRound(r) {
   r.lastSeat = seat.order;
   r.number++;
   r.phase = 'write';
-  r.turn = { id:id(), seat:seat.id, members:available.map(p=>p.id), names:Object.fromEntries(available.map(p=>[p.id,p.name])), answers:[], votes:{}, gain:{}, reason:'' };
+  r.turn = { botTime:Date.now()+4500, id:id(), seat:seat.id, members:available.map(p=>p.id), names:Object.fromEntries(available.map(p=>[p.id,p.name])), answers:[], votes:{}, gain:{}, reason:'' };
 }
 
 function finish(r, reason) {
@@ -55,6 +55,7 @@ function prepareBallot(r) {
     if (group.length > 1) for (const a of group) a.out = true;
   }
   r.phase = 'vote';
+  t.botTime = Date.now()+4500;
 }
 
 export function update(r, token, action, data) {
@@ -98,6 +99,16 @@ export function update(r, token, action, data) {
   requireThat(host,'Only the host can do that.');
   requireThat((t?.id || '') === (data.turn || '') && data.phase === r.phase,'The room has moved on.');
   switch (action) {
+    case 'bots': {
+      requireThat(r.phase === 'lobby' && r.players.length < 32,'Add practice bots in a lobby with space.');
+      let number = 1;
+      const count = Math.min(3,32-r.players.length);
+      for (let i=0;i<count;i++) {
+        while (r.players.some(p=>normalized(p.name) === 'practice bot '+number)) number++;
+        r.players.push({id:id(),token:id(),name:'Practice Bot '+number++,bot:true,seen:Date.now(),order:(r.players.at(-1)?.order || 0)+1,score:0});
+      }
+      break;
+    }
     case 'goal':
       requireThat(r.phase === 'lobby' && Number.isInteger(data.goal) && data.goal >= 1 && data.goal <= 250,'Choose a target from 1 to 250.');
       r.goal = data.goal; break;
@@ -132,7 +143,7 @@ export function view(r, token) {
   const reveal = ['reveal','final'].includes(r.phase);
   const name = key => r.players.find(p=>p.id === key)?.name || t?.names?.[key] || 'Former player';
   return { host, me:p?.id, phase:r.phase, goal:r.goal, number:r.number,
-    players:r.players.map(({id,name,score,seen})=>({id,name,score,online:online({seen})})),
+    players:r.players.map(p=>({id:p.id,name:p.name,score:p.score,bot:!!p.bot,online:online(p)})),
     turn:t && {id:t.id, seat:t.seat, seatName:name(t.seat), playing:t.members.includes(p?.id),
       answered:t.answers.some(a=>a.author === p?.id), voted:!!t.votes[p?.id],
       received:r.phase === 'vote' ? Object.keys(t.votes).length : t.answers.length,
@@ -142,3 +153,23 @@ export function view(r, token) {
       gain:reveal ? t.gain : {} } };
 }
 
+
+const samples = ['Road trip','Movie night','Chocolate cake','A quiet morning','Sunday brunch','Mini golf','The beach','A surprise party','A good book','Live music','Coffee','My dog','Tacos','Board games','Bowling','Karaoke','A nap','Pizza','A photo album','Camping','Ice cream','Dancing','A mountain cabin','A sunset','Pancakes','A long walk','A guitar','A backyard cookout','A picnic','My favorite hoodie','A scavenger hunt','Singing in the car'];
+
+export function playBots(room) {
+  const t=room.turn;
+  if (!t || !['write','vote'].includes(room.phase) || !t.botTime || Date.now()<t.botTime) return false;
+  const bots=room.players.filter(p=>p.bot && t.members.includes(p.id));
+  if (!bots.length) return false;
+  const phase=room.phase;
+  const answers=phase==='write' ? shuffled([...samples]) : [];
+  t.botTime=0;
+  for (const bot of bots) {
+    if (phase==='write') update(room,bot.token,'answer',{turn:t.id,text:answers.pop()});
+    else if (bot.id!==t.seat) {
+      const choices=t.answers.filter(a=>!a.out && a.author!==bot.id);
+      update(room,bot.token,'vote',{turn:t.id,choice:choices[Math.floor(Math.random()*choices.length)].id});
+    }
+  }
+  return true;
+}

@@ -1,4 +1,4 @@
-import {createRoom, update, view} from './game.mjs';
+import {createRoom, update, view, playBots} from './game.mjs';
 
 const lifetime = 24 * 60 * 60 * 1000;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -36,7 +36,8 @@ export async function api(req,db) {
     const player=room.players.find(p=>p.token===token);
     const heartbeatDue=player && Date.now()-player.seen>18000;
     try {
-      if (data.action === 'state' && !heartbeatDue) return json({state:view(room,token)});
+      const botsPlayed=data.action === 'state' && (player || room.host===token) && playBots(room);
+      if (data.action === 'state' && !heartbeatDue && !botsPlayed) return json({state:view(room,token)});
       update(room,token,data.action === 'state'?'pulse':data.action,data);
     } catch (e) {return json({error:e.message},400);}
     const result=await db.prepare('UPDATE rooms SET state=?,revision=revision+1,touched=? WHERE code=? AND revision=?').bind(JSON.stringify(room),Date.now(),match[1],row.revision).run();

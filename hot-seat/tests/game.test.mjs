@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRoom,update,view} from '../game.mjs';
+import {createRoom,update,view,playBots} from '../game.mjs';
 function setup(n) {
   const room=createRoom('host');
   for(let i=0;i<n;i++) update(room,'p'+i,'join',{name:'Player '+i});
@@ -39,4 +39,21 @@ test('duplicate decoys removed, disconnected players resume and skipped rounds a
   host('skip');assert.equal(room.phase,'write');assert.ok(room.players.every(p=>p.score===0));
   const removed=room.players[0];host('remove',{player:removed.id});
   assert.throws(()=>view(room,removed.token));host('restart');assert.equal(room.phase,'lobby');
+});
+
+test('practice bots complete a demo and wait for a human player in a mixed round',()=>{
+  const r=createRoom('host');
+  const host=(action)=>update(r,'host',action,{phase:r.phase,turn:r.turn?.id});
+  host('bots');
+  host('start');
+  assert.equal(playBots(r),false);
+  r.turn.botTime=1;assert.ok(playBots(r));assert.equal(r.phase,'vote');
+  r.turn.botTime=1;assert.ok(playBots(r));assert.equal(r.phase,'reveal');
+  update(r,'human','join',{name:'Guest'});
+  host('next');
+  r.turn.botTime=1;playBots(r);assert.equal(r.phase,'write');
+  update(r,'human','answer',{turn:r.turn.id,text:'A human answer'});
+  r.turn.botTime=1;playBots(r);assert.equal(r.phase,'vote');
+  update(r,'human','vote',{turn:r.turn.id,choice:r.turn.answers.find(a=>a.author===r.turn.seat).id});
+  assert.equal(r.phase,'reveal');
 });
