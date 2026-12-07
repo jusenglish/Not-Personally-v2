@@ -1,0 +1,2 @@
+CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, state TEXT NOT NULL, revision INTEGER NOT NULL, touched INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS rooms_touched ON rooms(touched);

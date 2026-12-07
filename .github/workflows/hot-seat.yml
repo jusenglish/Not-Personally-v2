@@ -1,0 +1,28 @@
+name: Hot Seat multiplayer
+on:
+  push:
+    paths: ['hot-seat/**', '.github/workflows/hot-seat.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  playtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: hot-seat
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm test
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Play a round with twenty independent phones
+        run: |
+          npm start > /tmp/hot-seat-server.log 2>&1 &
+          for attempt in {1..20}; do curl -fsS http://127.0.0.1:3125/healthz && break; sleep 1; done
+          node tests/browser.mjs
+
