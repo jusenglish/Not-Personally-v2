@@ -42,7 +42,7 @@ window.addEventListener('pageshow',keepScreenAwake);
 function landing(joinOnly=false) {
   awakeStatus.hidden=true;
   if(wakeLock) wakeLock.release().catch(()=>{});
-  screenEl.innerHTML = '<section class="hero"><div class="hero-copy"><span class="eyebrow">Physical card companion</span><h1>Hot Seat</h1><p>One friend reads a card. Everyone answers as them. Can you pick their answer?</p><div class="actions">'+(joinOnly?'':btn('create','Host a game','primary'))+btn('focus','Join a room')+'</div></div><div class="stage-art" aria-hidden="true"><div class="chair"></div></div></section><form id="join" class="panel"><h2>Join a room</h2><label>Room code<input name="room" maxlength="5" pattern="[a-zA-Z2-9]{5}" required autocapitalize="characters" value="'+escapeText(code)+'"></label><label>Your name<input name="name" maxlength="22" required autocomplete="nickname"></label><button class="primary">Join game</button></form>';
+  screenEl.innerHTML = '<section class="hero"><div class="hero-copy"><span class="eyebrow">Physical card companion</span><h1>Hot Seat</h1><p>One friend reads a card. Everyone else guesses their answer. Who will come closest?</p><div class="actions">'+(joinOnly?'':btn('create','Host a game','primary'))+btn('focus','Join a room')+'</div></div><div class="stage-art" aria-hidden="true"><div class="chair"></div></div></section><form id="join" class="panel"><h2>Join a room</h2><label>Room code<input name="room" maxlength="5" pattern="[a-zA-Z2-9]{5}" required autocapitalize="characters" value="'+escapeText(code)+'"></label><label>Your name<input name="name" maxlength="22" required autocomplete="nickname"></label><button class="primary">Join game</button></form>';
 }
 function board(s) {
   const entries=[...s.players].sort((a,b)=>b.score-a.score || a.name.localeCompare(b.name));
@@ -50,18 +50,9 @@ function board(s) {
 }
 function controls(s) {
   if (!s.host || s.phase==='final') return '';
-  return '<details class="panel" id="controls"><summary>Host controls</summary><div class="actions">'+(['question','write','vote'].includes(s.phase)?btn('skip','Skip round'):'')+btn('restart','Restart game')+'</div><h3>Remove a player</h3><p>Removing a current participant voids the active round.</p>'+s.players.map(p=>btn('remove',p.name,'secondary','data-player="'+p.id+'"')).join(' ')+'</details>';
+  return '<details class="panel" id="controls"><summary>Host controls</summary><div class="actions">'+(['question','write','review','judge'].includes(s.phase)?btn('skip','Skip round'):'')+btn('restart','Restart game')+'</div><h3>Remove a player</h3><p>Removing a current participant voids the active round.</p>'+s.players.map(p=>btn('remove',p.name,'secondary','data-player="'+p.id+'"')).join(' ')+'</details>';
 }
-let ballotTurn='', showBallot=true;
 function render(s) {
-  if(s.phase==='vote' && ballotTurn!==s.turn.id) {
-    ballotTurn=s.turn.id;
-    showBallot=false;
-    setTimeout(()=>{
-      if(state?.phase==='vote' && state.turn.id===s.turn.id) {showBallot=true;previous='';render(state);}
-    },2300);
-  }
-
   state=s;
   keepScreenAwake();
   const signature=JSON.stringify(s);
@@ -85,10 +76,9 @@ function render(s) {
     const waiting=s.phase==='write' && t.answered;
     const seatName=h(t.seatName);
     const botSeat=s.players.some(p=>p.id===t.seat && p.bot);
-    const matched=t.reason.startsWith('Matching answer');
     const titles={question:seatName+' is in the Hot Seat',write:waiting?'Waiting on other players…':seatName+' is in the Hot Seat',
-      vote:showBallot?'Which answer is theirs?':'Answers are in!',reveal:matched?'We have a match!':'Time for the reveal!',
-      final:matched?'We have a match!':'Time for the reveal!'};
+      review:'Answer '+(t.position+1)+' of '+t.count,judge:s.me===t.seat?'Which answer is closest?':'The Hot Seat is choosing',
+      reveal:t.reason,final:t.reason};
     body='<section class="panel'+(waiting?' waiting':'')+'"><span class="eyebrow">Room '+code+' · Round '+s.number+'</span><h1>'+titles[s.phase]+'</h1>';
     if (s.phase==='question') {
       if (s.me===t.seat || (s.host && botSeat)) {
@@ -99,21 +89,23 @@ function render(s) {
       if(waiting) body+='<p>Your answer is in.</p>';
       else if(t.question) body+='<p class="card-question">'+h(t.question)+'</p>';
       else body+='<p>Listen to the card and answer as '+seatName+'.</p>';
-      if (t.playing && !t.answered) body+='<form id="write"><label>Your private answer<textarea name="answer" maxlength="180" required></textarea></label><button class="primary">Submit answer</button></form>';
+      if (s.me===t.seat) body+='<p>You’re the judge. Keep your answer to yourself until the reveal.</p>';
+      if (t.playing && !t.answered && s.me!==t.seat) body+='<form id="write"><label>Your private answer<textarea name="answer" maxlength="180" required></textarea></label><button class="primary">Submit answer</button></form>';
 
-    } else if (s.phase==='vote' && !showBallot) {
-      body+='<p>'+(s.me===t.seat?'Let’s see who knows you best.':'Which answer did '+seatName+' write?')+'</p>';
-    } else if (s.phase==='vote') {
-      body+='<p>Pick the answer written by '+h(t.seatName)+'.</p>';
-      for (const a of t.answers) body+=t.playing && !t.voted && s.me!==t.seat?btn('vote',a.text+(a.own?' · Yours':''),'answer','data-choice="'+a.id+'" '+(a.own?'disabled':'')):'<div class="answer">'+h(a.text)+'</div>';
-      if (t.voted) body+='<p class="status">Vote locked in.</p>';
+    } else if (s.phase==='review') {
+      body+='<p class="card-question">'+h(t.answers[0].text)+'</p>';
+    } else if (s.phase==='judge') {
+      if (s.me===t.seat) {
+        for(const a of t.answers) body+=btn('judge',a.text,'answer','data-choice="'+a.id+'"');
+        body+=btn('judge','All wrong','secondary','data-choice="none"');
+      } else body+='<p>Listen for the correct answer at the reveal.</p>';
     } else {
       if(s.phase==='final') {const top=Math.max(...s.players.map(p=>p.score));body+='<h2>Winner · '+s.players.filter(p=>p.score===top).map(p=>h(p.name)).join(' &amp; ')+'</h2>';}
-      body+='<p class="status">'+h(t.reason)+'</p>'+t.answers.map(a=>'<div class="answer"><b>'+h(a.text)+'</b> · '+h(a.author)+(a.seat?' · Hot Seat':'')+(a.out?' · duplicate removed':'')+'</div>').join('');
+      body+='<p class="status">'+seatName+', say your correct answer out loud.</p>'+t.answers.filter(a=>a.closest).map(a=>'<div class="answer"><b>'+h(a.text)+'</b> · '+h(a.author)+' (+1)</div>').join('');
       if (s.host) body+=s.phase==='final'?btn('restart','Play again','primary'):btn('next','Next round','primary');
     }
-    if (['write','vote'].includes(s.phase) && !waiting && (s.phase!=='vote'||showBallot)) body+='<p class="status">'+t.received+' / '+t.total+(s.phase==='write'?' answers':' votes')+' received</p>'+(!s.host&&!t.playing?'<p>You’ll play next round.</p>':'');
-    body+='</section>'+(waiting?'':board(s));
+    if(s.phase==='write' && !waiting) body+='<p class="status">'+t.received+' / '+t.total+' answers received</p>';
+    body+='</section>'+(!waiting && !['review','judge'].includes(s.phase)?board(s):'');
   }
   screenEl.innerHTML=body+controls(s);
   screenEl.dataset.turn=t?.id || '';

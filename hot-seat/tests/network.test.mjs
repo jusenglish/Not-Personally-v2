@@ -27,18 +27,11 @@ test('concurrent API requests keep independent rooms, tokens, ballots and commit
     const seat=Number(started.state.turn.seatName.split(' ')[1]);
     assert.ok((await call(code,players[(seat+1)%20],{action:'openAnswers',turn,question:'Wrong author'})).error);
     assert.equal((await call(code,players[seat],{action:'openAnswers',turn,question:'Where would I go?'})).state.turn.question,'Where would I go?');
-    assert.equal((await call(code,players[seat],{action:'answer',turn,text:'Entry '+seat})).state.turn.question,'');
-    assert.equal((await call(code,host,{action:'state'})).state.turn.question,'Where would I go?');
-    await Promise.all(players.map((key,i)=>call(code,key,{action:'answer',turn,text:'Entry '+i})));
+    assert.ok((await call(code,players[seat],{action:'answer',turn,text:'Secret'})).error);
+    await Promise.all(players.map((key,i)=>i===seat?null:call(code,key,{action:'answer',turn,text:'Entry '+i})));
     const {state}=await call(code,host,{action:'state'});
-    assert.equal(state.phase,'vote');assert.equal(state.turn.question,'');
-    const answer=state.turn.answers.find(a=>a.text===state.turn.seatName.replace('Guest','Entry'));
-    const seatIndex=Number(state.turn.seatName.split(' ')[1]);
-    assert.ok((await call(code,players[seatIndex],{action:'vote',turn,choice:answer.id})).error);
-    await Promise.all(players.filter((_,i)=>i!==seatIndex).map(key=>call(code,key,{action:'vote',turn,choice:answer.id})));
-    const result=(await call(code,host,{action:'state'})).state;
-    assert.equal(result.phase,'reveal');
-    assert.equal(result.players.find(p=>p.id===result.turn.seat).score,19);
-    assert.equal(result.players.filter(p=>p.score===2).length,19);
+    assert.equal(state.phase,'review');assert.equal(state.turn.question,'');
+    assert.equal(state.turn.count,19);assert.equal(state.turn.answers.length,1);
+    assert.ok((await call(code,players[seat],{action:'judge',turn,choice:'none'})).error);
   } finally {db.close();}
 });

@@ -7,23 +7,13 @@ A TV hosts the room and phones handle private answers and voting. Bring the phys
 1. Open the service on a TV browser or a laptop connected to the TV. Select **Host a game**, then **Full screen**.
 2. Scan the QR code with each phone or open the site, enter the room code and choose a name. The host can play by joining from a phone.
 3. Optionally change the target in the lobby and select **Save target**. The default is 25.
-4. Start the game. The named player reads a physical card aloud. Everyone submits one answer as that person.
-5. The TV shows the shuffled eligible answers. Everyone except the Hot Seat player votes. The leaderboard appears with the reveal. **Next round** rotates the seat in join order.
-6. Host controls let you skip an unscored round, remove a player, or reset the room for another game.
+4. The Hot Seat player reads their physical card aloud and optionally types the question. They keep their own answer to themselves. Every other active player submits one guess.
+5. The TV and phones display anonymous guesses one at a time in shuffled order. Short answers get eight seconds each; longer ones get more time. After the last answer, the judge's phone displays every guess and an **All wrong** button.
+6. The judge picks the closest answer or **All wrong**, then says the correct answer aloud. A selected answer earns one point for its author. Identical guesses share credit (one point each); **All wrong** awards zero. The host selects **Next round** to rotate the judge. This is a house-rule variant.
 
-## Practice and screen timeout
+## Practice and device screens
 
-In the host lobby, **Add practice bots** adds up to three players at a time. Start with only bots to watch, or join from your phone first to play. Bots pick sample answers and eligible votes after a short pause. The host reads the physical card when a bot is in the Hot Seat.
-
-While a host or player has the room open, the app automatically asks the browser to keep the screen awake and requests it again when the tab becomes visible. The screen status shows whether the browser granted the request. Power-saving settings can override it. Use the public HTTPS address on phones for this feature.
-
-## Rules and digital decisions
-
-The [publisher's guide](https://dycegames.com/products/hot-seat) describes the physical game. The [instruction sheet](https://manuals.plus/m/a891f3336bf9f5b47fb631d2d70730418cea9ce3bb572bb15c57d73d160cb9e0) specifies the scoring and duplicate rules.
-
-Each vote gives its selected answer's author one point. A correct voter also earns two points. If anyone matches the Hot Seat answer, each matching writer earns four points and voting is skipped. Duplicate decoys are ineligible. Their writers still vote. The server rejects self-votes and sends authors to clients only at reveal.
-
-Matching uses normalized Unicode, case and whitespace. Punctuation and paraphrases remain distinct. If multiple people cross the target, the highest total wins, with equal highest scores sharing the win.
+**Add practice bots** adds up to three simulated players. When a bot judges, the host can open answers, and the bot picks a sample winner after review. The host and player pages request a screen wake lock while visible on supported HTTPS browsers. Device power settings can override this request.
 
 ## Local and LAN hosting
 

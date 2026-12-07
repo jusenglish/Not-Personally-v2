@@ -28,25 +28,21 @@ try {
   await players[seat].getByLabel('Card question').fill('Where would I go?');
   await players[seat].getByRole('button',{name:'Share & start round'}).click();
   await host.getByText('Where would I go?',{exact:true}).waitFor();
-  await players[seat].getByLabel('Your private answer').fill('Entry '+seat);
-  await players[seat].getByRole('button',{name:'Submit answer'}).click();
-  await players[seat].getByRole('heading',{name:'Waiting on other players…'}).waitFor();
-  assert.equal(await players[seat].getByText('Where would I go?',{exact:true}).count(),0);
+  assert.equal(await players[seat].getByLabel('Your private answer').count(),0);
   await Promise.all(players.map(async(p,i)=>{
     if(i===seat) return;
     await p.getByText('Where would I go?',{exact:true}).waitFor();
     await p.getByLabel('Your private answer').fill('Entry '+i);
     await p.getByRole('button',{name:'Submit answer'}).click();
   }));
-  await host.getByRole('heading',{name:'Which answer is theirs?'}).waitFor();
-  const rejoin=players[(seat+1)%20];await rejoin.reload();
-  await Promise.all(players.map(async(p,i)=>{
-    if(i===seat) return;
-    assert.ok(await p.getByRole('button',{name:'Entry '+i+' · Yours',exact:true}).isDisabled());
-    await p.getByRole('button',{name:'Entry '+seat,exact:true}).click();
-  }));
-  await host.getByRole('heading',{name:'Time for the reveal!'}).waitFor();
-  assert.match(await host.locator('.rank').first().innerText(),/19 pts/);
+  await host.getByRole('heading',{name:'Answer 1 of 19',exact:true}).waitFor();
+  await players[seat].reload();
+  await players[seat].getByRole('heading',{name:'Which answer is closest?'}).waitFor({timeout:260000});
+  const winner=(seat+1)%20;
+  assert.equal(await host.getByRole('button',{name:'All wrong'}).count(),0);
+  await players[seat].getByRole('button',{name:'Entry '+winner,exact:true}).click();
+  await host.getByRole('heading',{name:'Closest answer',exact:true}).waitFor();
+  assert.match(await host.locator('.rank').first().innerText(),/1 pts/);
   await host.getByText('Next round').click();
   await host.getByText('Room '+code+' · Round 2').waitFor();
   assert.notEqual(await host.getByRole('heading',{name:/is in the Hot Seat/}).innerText(),title);

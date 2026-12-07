@@ -1,60 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRoom,update,view,playBots} from '../game.mjs';
-function setup(n) {
+import {createRoom,update,view,advanceRound} from '../game.mjs';
+function setup() {
   const room=createRoom('host');
-  for(let i=0;i<n;i++) update(room,'p'+i,'join',{name:'Player '+i});
-  const host=(action,data={})=>update(room,'host',action,{phase:room.phase,turn:room.turn?.id,...data});
-  const player=(i,action,data)=>update(room,'p'+i,action,{turn:room.turn.id,...data});
-  host('start');
-  player(0,'openAnswers',{});
-  return {room,host,player};
+  for(let i=0;i<4;i++) update(room,'p'+i,'join',{name:'Player '+i});
+  const act=(token,action,data={})=>update(room,token,action,{phase:room.phase,turn:room.turn?.id,...data});
+  act('host','start');act('p0','openAnswers',{question:'Where?'});
+  return {room,act};
 }
-test('20 players, anonymous ballot, self-vote rejection, correct scoring and rotation',()=>{
-  const {room,host,player}=setup(20);
-  for(let i=0;i<20;i++) player(i,'answer',{text:'Answer '+i});
-  const hostView=view(room,'host');
-  assert.equal(hostView.turn.answers.length,20);
-  assert.ok(hostView.turn.answers.every(a=>!('author' in a) && !('seat' in a)));
-  const choice=i=>room.turn.answers.find(a=>a.text==='Answer '+i).id;
-  assert.throws(()=>player(1,'vote',{choice:choice(1)}));
-  assert.throws(()=>player(0,'vote',{choice:choice(1)}));
-  for(let i=1;i<20;i++) player(i,'vote',{choice:choice(i===1?2:0)});
-  assert.deepEqual(room.players.slice(0,4).map(p=>p.score),[18,0,3,2]);
-  assert.equal(room.phase,'reveal');
-  host('next');assert.equal(room.turn.seat,room.players[1].id);
+function readAll(room) {
+  for(let i=0;i<room.turn.answers.length;i++) {
+    const page=view(room,'host').turn;
+    assert.equal(page.position,i);assert.equal(page.answers.length,1);
+    assert.deepEqual(Object.keys(page.answers[0]).sort(),['id','text']);
+    assert.equal(advanceRound(room),false);
+    room.turn.advanceAt=0;advanceRound(room);
+  }
+  assert.equal(room.phase,'judge');
+}
+test('only non-judges write, all see anonymous cards, only the judge chooses after review',()=>{
+  const {room,act}=setup();
+  assert.throws(()=>act('p0','answer',{text:'secret'}));
+  act('p1','answer',{text:'The beach'});act('p2','answer',{text:'THE BEACH'});act('p3','answer',{text:'Paris'});
+  const choice=room.turn.answers.find(a=>a.text==='The beach').id;
+  assert.throws(()=>act('p0','judge',{choice}));
+  readAll(room);assert.equal(view(room,'host').turn.answers.length,0);
+  assert.equal(view(room,'p0').turn.answers.length,3);
+  assert.throws(()=>act('p2','judge',{choice}));assert.throws(()=>act('host','judge',{choice}));
+  room.goal=1;act('p0','judge',{choice});
+  assert.deepEqual(room.players.map(p=>p.score),[0,1,1,0]);assert.equal(room.phase,'final');
+  assert.throws(()=>act('p0','judge',{choice}));
 });
-test('multiple matching answers immediately end a round and can share a win',()=>{
-  const {room,player}=setup(4);room.goal=4;
-  ['Blue sky',' BLUE  SKY ','Other','blue sky'].forEach((text,i)=>player(i,'answer',{text}));
-  assert.equal(room.phase,'final');
-  assert.deepEqual(room.players.map(p=>p.score),[0,4,0,4]);
+test('all wrong scores zero and rotates the judge',()=>{
+  const {room,act}=setup();for(let i=1;i<4;i++) act('p'+i,'answer',{text:'Choice '+i});
+  readAll(room);act('p0','judge',{choice:'none'});
+  assert.equal(room.turn.reason,'All wrong');assert.ok(room.players.every(p=>p.score===0));
+  act('host','next');assert.equal(room.turn.seat,room.players[1].id);
 });
-test('duplicate decoys removed, disconnected players resume and skipped rounds award nothing',()=>{
-  const {room,host,player}=setup(4);
-  ['Seat','Same','same','Different'].forEach((text,i)=>player(i,'answer',{text}));
-  assert.equal(view(room,'host').turn.answers.length,2);
-  room.players[1].seen=0;assert.equal(view(room,'host').players[1].online,false);
-  update(room,'p1','join',{name:'Changed'});assert.equal(room.players.length,4);
-  player(1,'vote',{choice:room.turn.answers.find(a=>a.text==='Seat').id});
-  host('skip');assert.equal(room.phase,'question');assert.ok(room.players.every(p=>p.score===0));
-  const removed=room.players[0];host('remove',{player:removed.id});
-  assert.throws(()=>view(room,removed.token));host('restart');assert.equal(room.phase,'lobby');
-});
-
-test('practice bots complete a demo and wait for a human player in a mixed round',()=>{
-  const r=createRoom('host');
-  const host=(action)=>update(r,'host',action,{phase:r.phase,turn:r.turn?.id});
-  host('bots');
-  host('start');host('openAnswers');
-  assert.equal(playBots(r),false);
-  r.turn.botTime=1;assert.ok(playBots(r));assert.equal(r.phase,'vote');
-  r.turn.botTime=1;assert.ok(playBots(r));assert.equal(r.phase,'reveal');
-  update(r,'human','join',{name:'Guest'});
-  host('next');host('openAnswers');
-  r.turn.botTime=1;playBots(r);assert.equal(r.phase,'write');
-  update(r,'human','answer',{turn:r.turn.id,text:'A human answer'});
-  r.turn.botTime=1;playBots(r);assert.equal(r.phase,'vote');
-  update(r,'human','vote',{turn:r.turn.id,choice:r.turn.answers.find(a=>a.author===r.turn.seat).id});
-  assert.equal(r.phase,'reveal');
+test('practice bots write and judge a full timed round',()=>{
+  const room=createRoom('host');
+  const host=action=>update(room,'host',action,{phase:room.phase,turn:room.turn?.id});
+  host('bots');host('start');host('openAnswers');
+  room.turn.botTime=1;advanceRound(room);readAll(room);room.turn.botTime=1;advanceRound(room);
+  assert.equal(room.phase,'reveal');assert.equal(room.players.reduce((n,p)=>n+p.score,0),1);
 });
