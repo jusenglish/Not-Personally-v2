@@ -85,6 +85,7 @@ try {
   await other.getByRole('heading',{name:'The real answer'}).waitFor();
   assert.equal(await other.locator('.answer-author').count(),3);
   assert.match(await other.locator('.rank').first().innerText(),/Classic 1.*3 pts/);
+  assert.equal(await trio[1].getByRole('button',{name:'Add points'}).count(),0);
   await other.getByText('Host controls',{exact:true}).click();
   await other.getByLabel('Player to adjust').selectOption({label:'Classic 1 (3 pts)'});
   const adjustment=other.locator('#scoreAdjustment');
