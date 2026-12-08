@@ -165,6 +165,18 @@ export function update(r, token, action, data) {
       }
       break;
     }
+    case 'adjustScore': {
+      const target=r.players.find(member=>member.id===data.player);
+      requireThat(target && target.score===data.expected,'The score changed. Check the current total and try again.');
+      requireThat(Number.isSafeInteger(data.delta) && data.delta!==0,'Enter a whole number of points.');
+      const score=target.score+data.delta;
+      requireThat(Number.isSafeInteger(score) && score>=0,'The new total must be zero or higher and within range.');
+      target.score=score;
+      if (r.phase==='reveal' || r.phase==='final') {
+        r.phase=r.players.some(member=>member.score>=r.goal) ? 'final' : 'reveal';
+      }
+      break;
+    }
     case 'mode':
       requireThat(r.phase==='lobby' && ['classic','closest'].includes(data.mode),'Choose a mode in the lobby.');
       r.mode=data.mode; break;

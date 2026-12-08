@@ -49,8 +49,10 @@ function board(s) {
   return '<section class="board"><span class="eyebrow">First to '+s.goal+'</span><h2>Leaderboard</h2>'+entries.map((p,i)=>'<div class="rank"><b>'+escapeText(p.name)+'</b> · '+p.score+' pts '+(s.turn?.gain[p.id]?' (+'+s.turn.gain[p.id]+')':'')+'</div>').join('')+'</section>';
 }
 function controls(s) {
-  if (!s.host || s.phase==='final') return '';
-  return '<details class="panel" id="controls"><summary>Host controls</summary><div class="actions">'+(['question','write','review','judge','vote'].includes(s.phase)?btn('skip','Skip round'):'')+btn('restart','Restart game')+'</div><h3>Remove a player</h3><p>Removing a current participant voids the active round.</p>'+s.players.map(p=>btn('remove',p.name,'secondary','data-player="'+p.id+'"')).join(' ')+'</details>';
+  if (!s.host) return '';
+  const adjustments=s.players.length?'<form id="scoreAdjustment"><h3>Adjust score</h3><label>Player to adjust<select name="scorePlayer">'+s.players.map(p=>'<option value="'+p.id+'">'+escapeText(p.name)+' ('+p.score+' pts)</option>').join('')+'</select></label><label>Points<input type="number" name="amount" min="1" step="1" value="1" required></label><div class="actions"><button value="add">Add points</button><button value="remove">Remove points</button></div><p role="status" id="scoreStatus"></p></form>':'';
+  const management=s.phase==='final'?'':'<div class="actions">'+(['question','write','review','judge','vote'].includes(s.phase)?btn('skip','Skip round'):'')+btn('restart','Restart game')+'</div><h3>Remove a player</h3><p>Removing a current participant voids the active round.</p>'+s.players.map(p=>btn('remove',p.name,'secondary','data-player="'+p.id+'"')).join(' ');
+  return '<details class="panel" id="controls"><summary>Host controls</summary>'+adjustments+management+'</details>';
 }
 function reviewForm(answers) {
   const first=new Map();
@@ -79,6 +81,8 @@ function render(s) {
   const groups=Array.from(document.querySelectorAll('.match-group'),el=>el.value);
   const classic=s.mode==='classic';
   const open=$('#controls')?.open;
+  const scorePlayer=$('[name=scorePlayer]')?.value;
+  const amount=$('[name=amount]')?.value;
   const t=s.turn;
   const h=escapeText;
   let body='';
@@ -144,6 +148,10 @@ function render(s) {
   }
   if (draft!=null && oldTurn===t?.id && $('[name=answer]')) $('[name=answer]').value=draft;
   if (goal && field==='goal' && $('[name=goal]')) $('[name=goal]').value=goal;
+  if (scorePlayer && s.players.some(p=>p.id===scorePlayer) && $('[name=scorePlayer]')) {
+    $('[name=scorePlayer]').value=scorePlayer;
+    $('[name=amount]').value=amount;
+  }
   if (field) {const next=document.getElementsByName(field)[0];if(next) next.focus({preventScroll:true});}
   if (open && $('#controls')) $('#controls').open=true;
 }
@@ -169,6 +177,10 @@ async function act(action,values={}) {
       if(action==='join') remember();
     }
     $('#notice').textContent='';render(result.state);
+    if(action==='adjustScore') {
+      const player=result.state.players.find(p=>p.id===values.player);
+      $('#scoreStatus').textContent=player.name+' now has '+player.score+' points.';
+    }
   } catch(e) {$('#notice').textContent=e.message;}
   finally {busy=false;}
 }
@@ -177,6 +189,11 @@ screenEl.addEventListener('submit',e=>{
   const values=Object.fromEntries(new FormData(e.target));
   if(e.target.id==='join') act('join',values);
   if(e.target.id==='questionForm' && values.question.trim()) act('openAnswers',{question:values.question.trim()});
+  if(e.target.id==='scoreAdjustment') {
+    const player=state.players.find(p=>p.id===values.scorePlayer);
+    const delta=Number(values.amount)*(e.submitter?.value==='remove'?-1:1);
+    act('adjustScore',{player:player.id,expected:player.score,delta});
+  }
   if(e.target.id==='matches') act('review',{groups:Array.from(e.target.querySelectorAll('select'),el=>Number(el.value))});
   if(e.target.id==='write') act('answer',{text:values.answer});
   if(e.target.id==='target') act('goal',{goal:Number(values.goal)});

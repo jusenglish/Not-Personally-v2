@@ -98,3 +98,19 @@ test('Classic bots finish review and voting',()=>{
     room.turn.botTime=1;assert.ok(advanceRound(room));assert.equal(room.phase,phase);
   }
 });
+test('host score adjustments preserve round awards and recalculate the winner',()=>{
+  const {room,act}=setup();
+  const player=room.players[1].id;
+  const adjust=(who,expected,delta)=>act(who,'adjustScore',{player,expected,delta});
+  assert.throws(()=>adjust('p1',0,10));
+  assert.throws(()=>adjust('host',0,-1));
+  assert.throws(()=>adjust('host',0,1.5));
+  adjust('host',0,24);assert.throws(()=>adjust('host',0,24));
+  for(let i=1;i<4;i++) act('p'+i,'answer',{text:'Choice '+i});
+  act('p0','judge',{choice:room.turn.answers.find(a=>a.author===player).id});
+  assert.equal(room.phase,'final');assert.equal(room.players[1].score,25);
+  adjust('host',25,-3);
+  assert.equal(room.phase,'reveal');assert.equal(room.turn.gain[player],1);
+  adjust('host',22,4);
+  assert.equal(view(room,'p2').players[1].score,26);assert.equal(room.phase,'final');
+});

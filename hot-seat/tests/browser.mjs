@@ -85,5 +85,16 @@ try {
   await other.getByRole('heading',{name:'The real answer'}).waitFor();
   assert.equal(await other.locator('.answer-author').count(),3);
   assert.match(await other.locator('.rank').first().innerText(),/Classic 1.*3 pts/);
+  await other.getByText('Host controls',{exact:true}).click();
+  await other.getByLabel('Player to adjust').selectOption({label:'Classic 1 (3 pts)'});
+  const adjustment=other.locator('#scoreAdjustment');
+  await adjustment.getByLabel('Points',{exact:true}).fill('22');
+  await adjustment.getByRole('button',{name:'Add points'}).click();
+  await other.getByRole('heading',{name:/Winner.*Classic 1/}).waitFor();
+  await trio[0].getByRole('heading',{name:/Winner.*Classic 1/}).waitFor();
+  await adjustment.getByLabel('Points',{exact:true}).fill('2');
+  await adjustment.getByRole('button',{name:'Remove points'}).click();
+  await other.getByRole('button',{name:'Next round'}).waitFor();
+  assert.match(await other.locator('.rank').first().innerText(),/Classic 1.*23 pts/);
   console.log('PASS · 20 isolated phone contexts, 2 independent hosts, join/write/vote/reconnect/reveal/rotate');
 } finally {await browser.close();}

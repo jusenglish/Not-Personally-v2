@@ -15,6 +15,8 @@ A TV hosts the room and phones handle private answers and voting. Bring the phys
 
 [Hot Seat scoring and matching rules](https://ultraboardgames.com/hot-seat/game-rules.php)
 
+In **Host controls**, choose a player and a positive whole number under **Adjust score**, then select **Add points** or **Remove points**. Totals cannot go below zero. During an active round, the target is checked at the reveal. Corrections on the results screen immediately update the winner or reopen the next round if everyone is below the target.
+
 ## Practice and device screens
 
 **Add practice bots** adds up to three simulated players. When a bot judges, the host can open answers, and the bot handles its review or judging step. Classic bots also write answers and vote. The host and player pages request a screen wake lock while visible on supported HTTPS browsers. Device power settings can override this request.
