@@ -6,14 +6,18 @@ A TV hosts the room and phones handle private answers and voting. Bring the phys
 
 1. Open the service on a TV browser or a laptop connected to the TV. Select **Host a game**, then **Full screen**.
 2. Scan the QR code with each phone or open the site, enter the room code and choose a name. The host can play by joining from a phone.
-3. Optionally change the target in the lobby and select **Save target**. The default is 25.
-4. The Hot Seat player reads their physical card aloud and optionally types the question. They keep their own answer to themselves. Every other active player submits one guess.
-5. Once everyone submits, the TV lists all anonymous guesses together in shuffled, numbered order. Only the Hot Seat player can choose an answer number on their phone or select **All wrong**. The board stays visible through the reveal.
-6. The judge picks the closest answer or **All wrong**, then says the correct answer aloud. A selected answer earns one point for its author. Identical guesses share credit (one point each); **All wrong** awards zero. The host selects **Next round** to rotate the judge. This is a house-rule variant.
+3. New rooms start in **Classic** with a target of 25 points. The host can change the target or switch to **Closest Answer** before starting. Rooms saved before this update keep Closest Answer.
+4. In Classic, use a previously passed card or draw three physical cards, choose one and optionally pass a card for another player's next turn. Read the question aloud or also type it. Everyone secretly answers from the Hot Seat player's perspective.
+5. The Hot Seat player privately checks the shuffled answers for equivalent wording. Identical text is grouped automatically. A match with the Hot Seat answer gives each matching writer 4 points and ends the round. Duplicate decoys are excluded from voting.
+6. Otherwise the Hot Seat reads the anonymous TV board. Everyone else votes on their phone and cannot pick their own answer. A correct guess earns 2 points. Each vote earns the selected answer's author 1 point, including the Hot Seat player.
+7. The TV reveals the real answer, every author's name and the points earned. Select **Next round** to rotate the Hot Seat.
+8. In **Closest Answer**, only the other players write. The Hot Seat chooses the closest anonymous guess or **All wrong**. Matching winning guesses earn 1 point each.
+
+[Hot Seat scoring and matching rules](https://ultraboardgames.com/hot-seat/game-rules.php)
 
 ## Practice and device screens
 
-**Add practice bots** adds up to three simulated players. When a bot judges, the host can open answers, and the bot picks a sample winner after review. The host and player pages request a screen wake lock while visible on supported HTTPS browsers. Device power settings can override this request.
+**Add practice bots** adds up to three simulated players. When a bot judges, the host can open answers, and the bot handles its review or judging step. Classic bots also write answers and vote. The host and player pages request a screen wake lock while visible on supported HTTPS browsers. Device power settings can override this request.
 
 ## Local and LAN hosting
 

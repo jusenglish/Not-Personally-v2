@@ -11,7 +11,7 @@ const shuffled = items => {
 };
 
 export function createRoom(host) {
-  return { host, phase:'lobby', goal:25, players:[], number:0, lastSeat:0, turn:null, revision:0 };
+  return { host, mode:'classic', phase:'lobby', goal:25, players:[], number:0, lastSeat:0, turn:null, revision:0 };
 }
 
 function startRound(r) {
@@ -39,6 +39,55 @@ function openBoard(room) {
   shuffled(room.turn.answers);
   room.phase='judge';
   room.turn.botTime=Date.now()+4500;
+}
+
+function classicReview(room, groups) {
+  const t=room.turn;
+  requireThat(Array.isArray(groups) && groups.length===t.answers.length, 'Review every answer.');
+  const roots=[];
+  const exact=new Map();
+  function root(i) {
+    while (roots[i]!==i) i=roots[i];
+    return i;
+  }
+  t.answers.forEach((answer,i)=>{
+    const group=groups[i];
+    requireThat(Number.isInteger(group) && group>=0 && group<=i,'Choose an earlier matching answer.');
+    roots[i]=group===i ? i : root(group);
+    const key=normalized(answer.text);
+    if (exact.has(key)) roots[root(i)]=root(exact.get(key));
+    else exact.set(key,i);
+  });
+  const sets=Map.groupBy(t.answers,(_,i)=>root(i));
+  for (const answers of sets.values()) {
+    if (answers.length<2) continue;
+    if (answers.some(a=>a.author===t.seat)) {
+      for (const a of answers) if (a.author!==t.seat) t.gain[a.author]=4;
+    } else for (const a of answers) a.excluded=true;
+  }
+  if (Object.keys(t.gain).length) return finish(room,'Matching answer');
+  t.votes={};
+  t.botTime=Date.now()+4500;
+  room.phase='vote';
+}
+
+function classicBallot(room, player, choice) {
+  const t=room.turn;
+  requireThat(player && t.members.includes(player.id) && player.id!==t.seat,'Only guessing players vote.');
+  const answer=t.answers.find(a=>a.id===choice && !a.excluded && a.author!==player.id);
+  requireThat(answer,'Choose an eligible answer written by someone else.');
+  if (t.votes[player.id]) {
+    requireThat(t.votes[player.id]===choice,'Your vote is locked.');
+    return;
+  }
+  t.votes[player.id]=choice;
+  if (Object.keys(t.votes).length<t.members.length-1) return;
+  for (const [voter,pick] of Object.entries(t.votes)) {
+    const author=t.answers.find(a=>a.id===pick).author;
+    t.gain[author]=(t.gain[author] || 0)+1;
+    if (author===t.seat) t.gain[voter]=(t.gain[voter] || 0)+2;
+  }
+  finish(room,'The real answer');
 }
 
 export function update(r, token, action, data) {
@@ -71,12 +120,25 @@ export function update(r, token, action, data) {
     return;
   }
   if (action === 'answer') {
-    requireThat(r.phase==='write' && t.id===data.turn && p && t.members.includes(p.id) && p.id!==t.seat,
+    requireThat(r.phase==='write' && t.id===data.turn && p && t.members.includes(p.id) && (r.mode==='classic' || p.id!==t.seat),
       'Only the other players submit answers during writing.');
     const text=String(data.text || '').trim();
     requireThat(text && text.length<=180,'Enter an answer of 1–180 characters.');
     if (!t.answers.some(a=>a.author===p.id)) t.answers.push({id:id(),author:p.id,text});
-    if (t.answers.length===t.members.length-1) openBoard(r);
+    if (r.mode==='classic' && t.answers.length===t.members.length) {
+      shuffled(t.answers);
+      r.phase='review';
+      t.botTime=Date.now()+4500;
+    } else if (r.mode!=='classic' && t.answers.length===t.members.length-1) openBoard(r);
+    return;
+  }
+  if (action==='review' || action==='vote') {
+    requireThat(r.mode==='classic' && r.phase===action && t.id===data.turn,'This step has ended.');
+    if (action==='vote') classicBallot(r,p,data.choice);
+    else {
+      requireThat(p?.id===t.seat,'Only the Hot Seat reviews matches.');
+      classicReview(r,data.groups);
+    }
     return;
   }
   if (action === 'judge') {
@@ -103,6 +165,9 @@ export function update(r, token, action, data) {
       }
       break;
     }
+    case 'mode':
+      requireThat(r.phase==='lobby' && ['classic','closest'].includes(data.mode),'Choose a mode in the lobby.');
+      r.mode=data.mode; break;
     case 'goal':
       requireThat(r.phase === 'lobby' && Number.isInteger(data.goal) && data.goal >= 1 && data.goal <= 250,'Choose a target from 1 to 250.');
       r.goal = data.goal; break;
@@ -136,12 +201,24 @@ export function view(r, token) {
   const t = r.turn;
   const reveal = ['reveal','final'].includes(r.phase);
   const name = key => r.players.find(p=>p.id === key)?.name || t?.names?.[key] || 'Former player';
-  return { host, me:p?.id, phase:r.phase, goal:r.goal, number:r.number,
+  const classic=r.mode==='classic';
+  let classicAnswers=[];
+  if (t && classic) classicAnswers=t.answers.flatMap((a,i)=>{
+    const entry={number:i+1,text:a.text};
+    if (reveal && host) return [{...entry,author:name(a.author),real:a.author===t.seat,excluded:!!a.excluded,points:t.gain[a.author] || 0}];
+    if (r.phase==='review' && p?.id===t.seat) return [{...entry,real:a.author===t.seat}];
+    if (r.phase==='vote' && !a.excluded) {
+      if (host) return [entry];
+      if (p && p.id!==t.seat && t.members.includes(p.id)) return [{...entry,id:a.id,own:a.author===p.id}];
+    }
+    return [];
+  });
+  return { host, mode:r.mode || 'closest', me:p?.id, phase:r.phase, goal:r.goal, number:r.number,
     players:r.players.map(p=>({id:p.id,name:p.name,score:p.score,bot:!!p.bot,online:online(p)})),
     turn:t && {id:t.id, question:r.phase==='write' && (host || (t.members.includes(p?.id) && !t.answers.some(a=>a.author===p?.id))) ? t.question || '' : '', seat:t.seat, seatName:name(t.seat), playing:t.members.includes(p?.id),
       answered:t.answers.some(a=>a.author === p?.id),
-      received:t.answers.length,total:t.members.length-1,reason:t.reason,
-      answers:(host && (r.phase==='judge' || reveal) ? t.answers.map((a,i)=>({
+      received:t.answers.length,total:t.members.length-(classic?0:1),reason:t.reason, voted:!!t.votes?.[p?.id], voteCount:Object.keys(t.votes || {}).length,
+      answers:classic ? classicAnswers : (host && (r.phase==='judge' || reveal) ? t.answers.map((a,i)=>({
         number:i+1,text:a.text,...(reveal ? {author:name(a.author),closest:!!t.gain[a.author]} : {})
       })) : r.phase==='judge' && p?.id===t.seat ? t.answers.map((a,i)=>({number:i+1,id:a.id})) : []),
       gain:reveal ? t.gain : {} } };
@@ -160,13 +237,28 @@ export function advanceRound(room) {
     if (t.answers.length===t.members.length-1) openBoard(room);
     return true;
   }
-  if (room.phase==='review') {
+  if (room.mode!=='classic' && room.phase==='review') {
     room.phase='judge';
     t.botTime=Date.now()+4500;
     return true;
   }
-  if (!['write','judge'].includes(room.phase) || !t.botTime || Date.now()<t.botTime) return false;
+  if (!['write','judge','review','vote'].includes(room.phase) || !t.botTime || Date.now()<t.botTime) return false;
   const bots=room.players.filter(p=>p.bot && t.members.includes(p.id));
+  if (room.phase==='review') {
+    const judge=bots.find(p=>p.id===t.seat);
+    if (!judge) return false;
+    classicReview(room,t.answers.map((_,i)=>i));
+    return true;
+  }
+  if (room.phase==='vote') {
+    const voters=bots.filter(p=>p.id!==t.seat && !t.votes[p.id]);
+    for (const bot of voters) {
+      const options=t.answers.filter(a=>!a.excluded && a.author!==bot.id);
+      classicBallot(room,bot,options[Math.floor(Math.random()*options.length)].id);
+    }
+    t.botTime=0;
+    return voters.length>0;
+  }
   if (room.phase==='judge') {
     const judge=bots.find(p=>p.id===t.seat);
     if (!judge) return false;
@@ -174,7 +266,7 @@ export function advanceRound(room) {
     update(room,judge.token,'judge',{turn:t.id,choice});
     return true;
   }
-  const writers=bots.filter(p=>p.id!==t.seat);
+  const writers=bots.filter(p=>room.mode==='classic' || p.id!==t.seat);
   if (!writers.length) return false;
   const answers=shuffled([...samples]);
   t.botTime=0;

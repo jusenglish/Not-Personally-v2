@@ -22,6 +22,7 @@ test('concurrent API requests keep independent rooms, tokens, ballots and commit
     assert.ok(joins.every(r=>r.state));
     assert.equal((await call(second.code,other,{action:'state'})).state.players.length,0);
     assert.ok((await call(code,other,{action:'state'})).error);
+    await call(code,host,{action:'mode',mode:'closest',phase:'lobby'});
     const started=await call(code,host,{action:'start',phase:'lobby'});
     const turn=started.state.turn.id;
     const seat=Number(started.state.turn.seatName.split(' ')[1]);

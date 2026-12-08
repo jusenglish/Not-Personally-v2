@@ -7,6 +7,8 @@ try {
   const host=await browser.newPage();
   await host.goto(base);
   await host.getByRole('button',{name:'Host a game'}).click();
+  await host.getByRole('button',{name:'Switch to Closest Answer'}).click();
+  await host.getByRole('button',{name:'Switch to Classic'}).waitFor();
   const code=await host.locator('.code').innerText();
   const players=await Promise.all(Array.from({length:20},async(_,i)=>{
     const context=await browser.newContext({viewport:{width:390,height:844}});
@@ -58,5 +60,30 @@ try {
   await host.getByRole('button',{name:'Read aloud & start round'}).click();
   await players[seat].getByLabel('Your private answer').waitFor();
   assert.equal(await players[seat].getByText('Where would I go?',{exact:true}).count(),0);
+  const classicCode=await other.locator('.code').innerText();
+  const trio=players.slice(0,3);
+  for (const [i,phone] of trio.entries()) {
+    await phone.goto(base+'/?room='+classicCode);
+    await phone.getByLabel('Your name').fill('Classic '+i);
+    await phone.getByRole('button',{name:'Join game'}).click();
+    await phone.getByText('Waiting for the host to start.').waitFor();
+  }
+  await other.getByRole('button',{name:'Start game'}).click();
+  await trio[0].getByRole('button',{name:'Read aloud & start round'}).click();
+  for (const [i,phone] of trio.entries()) {
+    await phone.getByLabel('Your private answer').fill(['Pizza','Tacos','Soup'][i]);
+    await phone.getByRole('button',{name:'Submit answer'}).click();
+  }
+  await trio[0].getByRole('button',{name:'Confirm matches'}).click();
+  await other.locator('.tv-answers li').first().waitFor();
+  assert.equal(await other.locator('.answer-author').count(),0);
+  assert.ok(await trio[1].getByRole('button',{name:/Tacos/}).isDisabled());
+  await trio[1].getByRole('button',{name:/Pizza/}).click();
+  await trio[1].reload();
+  await trio[1].getByRole('heading',{name:'Vote received'}).waitFor();
+  await trio[2].getByRole('button',{name:/Tacos/}).click();
+  await other.getByRole('heading',{name:'The real answer'}).waitFor();
+  assert.equal(await other.locator('.answer-author').count(),3);
+  assert.match(await other.locator('.rank').first().innerText(),/Classic 1.*3 pts/);
   console.log('PASS · 20 isolated phone contexts, 2 independent hosts, join/write/vote/reconnect/reveal/rotate');
 } finally {await browser.close();}
