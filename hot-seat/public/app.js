@@ -104,7 +104,7 @@ function render(s) {
       if (s.host) body+=s.phase==='final'?btn('restart','Play again','primary'):btn('next','Next round','primary');
     }
     if(s.host && ['judge','reveal','final'].includes(s.phase)) {
-      body+='<ol class="tv-answers">'+t.answers.map(a=>'<li><b>'+a.number+'</b><span>'+h(a.text)+(a.closest?' <strong> · '+h(a.author)+' (+1)</strong>':'')+'</span></li>').join('')+'</ol>';
+      body+='<ol class="tv-answers">'+t.answers.map(a=>'<li><b>'+a.number+'</b><span>'+h(a.text)+(a.author?' <span class="answer-author">&mdash; '+h(a.author)+(a.closest?' <strong>(+1)</strong>':'')+'</span>':'')+'</span></li>').join('')+'</ol>';
     }
     if(s.phase==='write' && !waiting) body+='<p class="status">'+t.received+' / '+t.total+' answers received</p>';
     body+='</section>'+(!waiting && !['review','judge'].includes(s.phase)?board(s):'');

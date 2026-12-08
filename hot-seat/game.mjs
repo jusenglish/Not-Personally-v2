@@ -142,7 +142,7 @@ export function view(r, token) {
       answered:t.answers.some(a=>a.author === p?.id),
       received:t.answers.length,total:t.members.length-1,reason:t.reason,
       answers:(host && (r.phase==='judge' || reveal) ? t.answers.map((a,i)=>({
-        number:i+1,text:a.text,...(reveal && t.gain[a.author] ? {closest:true,author:name(a.author)} : {})
+        number:i+1,text:a.text,...(reveal ? {author:name(a.author),closest:!!t.gain[a.author]} : {})
       })) : r.phase==='judge' && p?.id===t.seat ? t.answers.map((a,i)=>({number:i+1,id:a.id})) : []),
       gain:reveal ? t.gain : {} } };
 }

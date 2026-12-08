@@ -46,6 +46,11 @@ try {
   assert.equal(await players[winner].locator('.tv-answers li').count(),0);
   await players[seat].getByRole('button',{name:'Answer '+number,exact:true}).click();
   await host.getByRole('heading',{name:'Closest answer',exact:true}).waitFor();
+  for (let i=0;i<20;i++) {
+    if(i===seat) continue;
+    const row=board.filter({hasText:new RegExp('Entry '+i+'(?![0-9])')});
+    assert.equal(await row.locator('.answer-author').innerText(),'— Guest '+i+(i===winner?' (+1)':''));
+  }
   assert.match(await host.locator('.rank').first().innerText(),/1 pts/);
   await host.getByText('Next round').click();
   await host.getByText('Room '+code+' · Round 2').waitFor();
